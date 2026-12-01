@@ -53,7 +53,7 @@ function paginaErro($mensagem, $voltar)
 }
 
 
-$paginaVoltar = './atv_prof.php';
+$paginaVoltar = './turma_atv.php';
 
 $rm  = $_SESSION['rm'];
 $num = (int) ($_GET['num'] ?? 0);
