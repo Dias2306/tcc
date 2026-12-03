@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Notas do <?= $bim ?>º bimestre - <?= h($turma['materia']) ?> - <?= h($turma['turma']) ?></title>
+<title>Notas - <?= h(nomeBimestre($bim)) ?> - <?= h($turma['materia']) ?> - <?= h($turma['turma']) ?></title>
 <link rel="stylesheet" href="./css/entregas_prof.css">
 <style>
   .bimestres { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
@@ -20,6 +20,10 @@
   .detalhe summary::after { content: "Ver atividades ▾"; font-size: .8em; opacity: .7; }
   .detalhe[open] summary::after { content: "Esconder atividades ▴"; }
 
+  /* no conceito final o detalhe mostra as notas dos bimestres, não as atividades */
+  .detalhe-notas summary::after { content: "Ver notas dos bimestres ▾"; }
+  .detalhe-notas[open] summary::after { content: "Esconder notas ▴"; }
+
   .lista-ativ { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
   .lista-ativ li {
     display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;
@@ -33,7 +37,7 @@
 <div class="pagina">
 
   <div class="cabecalho">
-    <h1>Notas do bimestre</h1>
+    <h1><?= $ehFinal ? 'Conceito final' : 'Notas do bimestre' ?></h1>
     <div class="usuario">
       Prof. <?= h($professor['nome']) ?>
       <a href="<?= h($paginaVoltar) ?>">Voltar</a>
@@ -52,15 +56,15 @@
     </div>
 
     <div class="rodape">
-      <span><?= $bim ?>º bimestre</span>
+      <span><?= h(nomeBimestre($bim)) ?></span>
       <span><?= $lancadas ?> de <?= $total ?> notas lançadas</span>
     </div>
   </div>
 
 
   <div class="bimestres">
-    <?php for ($b = 1; $b <= 4; $b++): ?>
-      <a class="botao <?= $b === $bim ? '' : 'claro' ?>" href="./nota_bim.php?ptm=<?= $ptm ?>&amp;bim=<?= $b ?>"><?= $b ?>º bimestre</a>
+    <?php for ($b = 1; $b <= $bimFinal; $b++): ?>
+      <a class="botao <?= $b === $bim ? '' : 'claro' ?>" href="./nota_bim.php?ptm=<?= $ptm ?>&amp;bim=<?= $b ?>"><?= h(nomeBimestre($b)) ?></a>
     <?php endfor; ?>
   </div>
 
@@ -74,44 +78,96 @@
     <?php foreach ($alunos as $al): ?>
       <?php
 
-        $entregouQtd = 0;
-        $somaNotas   = 0;
-        $qtdNotas    = 0;
-
-        foreach ($atividades as $at)
+        if ($ehFinal)
         {
-            $ent = $entregas[$al['rm']][(int) $at['num_atividade']] ?? null;
+            // média das notas de bimestre já lançadas (1 a 4)
+            $somaBim = 0;
+            $qtdBim  = 0;
 
-            if ($ent !== null)
+            for ($b = 1; $b < $bimFinal; $b++)
             {
-                $entregouQtd++;
+                $n = $notasBim[$al['rm']][$b] ?? null;
 
-                if ($ent['nota'] !== null)
+                if ($n !== null)
                 {
-                    $somaNotas += (float) $ent['nota'];
-                    $qtdNotas++;
+                    $somaBim += (float) $n;
+                    $qtdBim++;
                 }
             }
-        }
 
-        $media = $qtdNotas > 0 ? $somaNotas / $qtdNotas : null;
+            $mediaBim = $qtdBim > 0 ? $somaBim / $qtdBim : null;
+        }
+        else
+        {
+            $entregouQtd = 0;
+            $somaNotas   = 0;
+            $qtdNotas    = 0;
+
+            foreach ($atividades as $at)
+            {
+                $ent = $entregas[$al['rm']][(int) $at['num_atividade']] ?? null;
+
+                if ($ent !== null)
+                {
+                    $entregouQtd++;
+
+                    if ($ent['nota'] !== null)
+                    {
+                        $somaNotas += (float) $ent['nota'];
+                        $qtdNotas++;
+                    }
+                }
+            }
+
+            $media = $qtdNotas > 0 ? $somaNotas / $qtdNotas : null;
+        }
       ?>
 
       <div class="aluno" id="aluno-<?= h($al['rm']) ?>">
         <div class="linha-nota">
 
-          <details class="detalhe">
+          <details class="detalhe <?= $ehFinal ? 'detalhe-notas' : '' ?>">
             <summary>
               <span><strong><?= h($al['nome']) ?></strong> <small>RM <?= h($al['rm']) ?></small></span>
-              <small>
-                <?= $entregouQtd ?> de <?= count($atividades) ?> atividade(s) entregue(s)
-                <?php if ($media !== null): ?>
-                  · média das atividades: <?= formatarNota($media) ?>
-                <?php endif; ?>
-              </small>
+
+              <?php if ($ehFinal): ?>
+                <small>
+                  <?= $qtdBim ?> de <?= $bimFinal - 1 ?> bimestre(s) com nota
+                  <?php if ($mediaBim !== null): ?>
+                    · média dos bimestres: <?= formatarNota($mediaBim) ?>
+                  <?php endif; ?>
+                </small>
+              <?php else: ?>
+                <small>
+                  <?= $entregouQtd ?> de <?= count($atividades) ?> atividade(s) entregue(s)
+                  <?php if ($media !== null): ?>
+                    · média das atividades: <?= formatarNota($media) ?>
+                  <?php endif; ?>
+                </small>
+              <?php endif; ?>
             </summary>
 
-            <?php if (count($atividades) === 0): ?>
+            <?php if ($ehFinal): ?>
+
+              <ul class="lista-ativ">
+                <?php for ($b = 1; $b < $bimFinal; $b++): ?>
+                  <?php $n = $notasBim[$al['rm']][$b] ?? null; ?>
+                  <li>
+                    <span><?= h(nomeBimestre($b)) ?></span>
+
+                    <span class="direita">
+                      <?php if ($n === null): ?>
+                        <span class="status nao">Sem nota</span>
+                      <?php else: ?>
+                        <span class="status ok">Nota <?= formatarNota($n) ?></span>
+                      <?php endif; ?>
+                      <a class="botao claro" href="./nota_bim.php?ptm=<?= $ptm ?>&amp;bim=<?= $b ?>#aluno-<?= h($al['rm']) ?>">Abrir</a>
+                    </span>
+                  </li>
+                <?php endfor; ?>
+              </ul>
+
+            <?php elseif (count($atividades) === 0): ?>
               <p class="descricao">Nenhuma atividade publicada para esta turma/matéria.</p>
             <?php else: ?>
               <ul class="lista-ativ">
@@ -137,7 +193,7 @@
             <?php endif; ?>
           </details>
 
-          <label class="campo-nota">Nota do bimestre (0 a 10)
+          <label class="campo-nota"><?= $ehFinal ? 'Conceito final (0 a 10)' : 'Nota do bimestre (0 a 10)' ?>
             <input type="number" name="nota[<?= h($al['rm']) ?>]" min="0" max="10" step="0.01" inputmode="decimal"
                    value="<?= $al['nota'] !== null ? number_format((float) $al['nota'], 2, '.', '') : '' ?>">
           </label>
@@ -146,7 +202,7 @@
       </div>
     <?php endforeach; ?>
 
-    <button class="botao" type="submit">Salvar notas do <?= $bim ?>º bimestre</button>
+    <button class="botao" type="submit">Salvar <?= $ehFinal ? 'conceito final' : 'notas do ' . $bim . 'º bimestre' ?></button>
 
   </form>
 
