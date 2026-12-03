@@ -24,6 +24,12 @@ function formatarNota($nota)
     return number_format((float) $nota, 2, ',', '.');
 }
 
+// "1º bimestre" ... "4º bimestre" e, no 5, "Conceito final"
+function nomeBimestre($b)
+{
+    return ($b === 5) ? 'Conceito final' : $b . 'º bimestre';
+}
+
 
 function paginaErro($mensagem, $voltar)
 {
@@ -54,6 +60,9 @@ $paginaVoltar = './notas_prof.php';
 $rm  = $_SESSION['rm'];
 $ptm = (int) ($_GET['ptm'] ?? 0);
 
+// o 5º item é o conceito final (usa as notas dos bimestres 1 a 4)
+$bimFinal = 5;
+
 
 $mes = (int) date('n');
 
@@ -76,10 +85,12 @@ else
 
 $bim = (int) ($_GET['bim'] ?? $bimPadrao);
 
-if ($bim < 1 || $bim > 4)
+if ($bim < 1 || $bim > $bimFinal)
 {
     $bim = $bimPadrao;
 }
+
+$ehFinal = ($bim === $bimFinal);
 
 if ($ptm === 0)
 {
@@ -136,42 +147,63 @@ $stmt->execute();
 $alunos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 
+$atividades = [];
+$entregas   = [];
+$notasBim   = [];
 
-$stmt = $con->prepare(
-    "SELECT a.num_atividade, a.titulo
-       FROM atividade a
-      WHERE a.id_professor_turma_materia = ? AND a.rm_professor = ?
-      ORDER BY a.data_publicacao, a.num_atividade"
-);
-$stmt->bind_param('is', $ptm, $rm);
-$stmt->execute();
-$atividades = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-
-
-
-$stmt = $con->prepare(
-    "SELECT e.rm_aluno, e.num_atividade, e.nota
-       FROM entrega e
-       JOIN atividade a ON a.rm_professor  = e.rm_professor
-                       AND a.num_atividade = e.num_atividade
-      WHERE a.id_professor_turma_materia = ? AND a.rm_professor = ?"
-);
-$stmt->bind_param('is', $ptm, $rm);
-$stmt->execute();
-
-$entregas = [];
-
-foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $linha)
+if ($ehFinal)
 {
-    $entregas[$linha['rm_aluno']][(int) $linha['num_atividade']] = $linha;
+    // Conceito final: em vez das atividades, busca as notas dos bimestres 1 a 4
+    // $notasBim[rm do aluno][número do bimestre]
+    $stmt = $con->prepare(
+        "SELECT rm_aluno, bimestre, nota
+           FROM nota_bimestre
+          WHERE id_professor_turma_materia = ? AND bimestre < ?"
+    );
+    $stmt->bind_param('ii', $ptm, $bimFinal);
+    $stmt->execute();
+
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $linha)
+    {
+        $notasBim[$linha['rm_aluno']][(int) $linha['bimestre']] = $linha['nota'];
+    }
+}
+else
+{
+    $stmt = $con->prepare(
+        "SELECT a.num_atividade, a.titulo
+           FROM atividade a
+          WHERE a.id_professor_turma_materia = ? AND a.rm_professor = ?
+          ORDER BY a.data_publicacao, a.num_atividade"
+    );
+    $stmt->bind_param('is', $ptm, $rm);
+    $stmt->execute();
+    $atividades = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+
+    // $entregas[rm do aluno][número da atividade]
+    $stmt = $con->prepare(
+        "SELECT e.rm_aluno, e.num_atividade, e.nota
+           FROM entrega e
+           JOIN atividade a ON a.rm_professor  = e.rm_professor
+                           AND a.num_atividade = e.num_atividade
+          WHERE a.id_professor_turma_materia = ? AND a.rm_professor = ?"
+    );
+    $stmt->bind_param('is', $ptm, $rm);
+    $stmt->execute();
+
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $linha)
+    {
+        $entregas[$linha['rm_aluno']][(int) $linha['num_atividade']] = $linha;
+    }
 }
 
 
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST')
 {
-    $salvar    = [];   
-    $apagar    = [];  
+    $salvar    = [];
+    $apagar    = [];
     $invalidos = 0;
 
     foreach ($alunos as $al)
@@ -241,7 +273,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
 
             $_SESSION['aviso_nota_bim'] = [
                 'tipo'  => 'ok',
-                'texto' => 'Notas do ' . $bim . 'º bimestre salvas (' . count($salvar) . ' lançada(s)).'
+                'texto' => 'Notas salvas em ' . nomeBimestre($bim) . ' (' . count($salvar) . ' lançada(s)).'
             ];
         }
         catch (mysqli_sql_exception $e)

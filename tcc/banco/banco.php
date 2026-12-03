@@ -248,7 +248,7 @@ $sql = "CREATE TABLE IF NOT EXISTS presenca (
 );";
 criarTabela($con, "presenca", $sql);
 
-$sql = "CREATE TABLE IF NOT EXISTS nota_bimestre (
+$sql = "CREATE TABLE nota_bimestre(
     id_professor_turma_materia  INT           NOT NULL,
     bimestre                    TINYINT       NOT NULL,
     rm_aluno                    CHAR(5)       NOT NULL,
@@ -257,7 +257,7 @@ $sql = "CREATE TABLE IF NOT EXISTS nota_bimestre (
     PRIMARY KEY (id_professor_turma_materia, bimestre, rm_aluno),
     FOREIGN KEY (id_professor_turma_materia) REFERENCES professor_turma_materia(id) ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (rm_aluno)                   REFERENCES aluno(rm)                   ON DELETE CASCADE ON UPDATE CASCADE,
-    CHECK (bimestre BETWEEN 1 AND 4),
+    CHECK (bimestre BETWEEN 1 AND 5),
     CHECK (nota >= 0 AND nota <= 10)
 );";
 criarTabela($con, "nota_bimestre", $sql);
@@ -387,8 +387,10 @@ inserir($con, "professor", $sql);
 $sql = "INSERT INTO aluno (rm, nome, cpf, senha, cep, rua, numero, bairro, cidade, estado, id_turma) VALUES
     ('20001', 'João Silva',    '00000000011', '$hash', '01001000', 'Rua das Flores', '100', 'Centro', 'São Paulo', 'SP', 1),
     ('20002', 'Maria Santos',  '00000000012', '$hash', '01001000', 'Rua das Flores', '120', 'Centro', 'São Paulo', 'SP', 1),
-    ('20003', 'Pedro Lima',    '00000000013', '$hash', '01001000', 'Rua do Sol',     '45',  'Centro', 'São Paulo', 'SP', 2),
-    ('20004', 'Lucas Ferreira','00000000014', '$hash', '01001000', 'Rua do Sol',     '60',  'Centro', 'São Paulo', 'SP', 3)";
+    ('42416', 'Miguel Dias Reis',    '00000000013', '$hash', '01001000', 'Rua do Sol',     '45',  'Centro', 'São Paulo', 'SP', 2),
+    ('20004', 'Jhonatan Miguel dos Santos Silva','00000000014', '$hash', '01001000', 'Rua do Sol',     '60',  'Centro', 'São Paulo', 'SP', 3),
+    ('42421', 'Vitor Fernando Bento de Elias',    '00000000011', '$hash', '01001000', 'Rua das Flores', '100', 'Centro', 'São Paulo', 'SP', 1),
+    ('42774', 'Davi Antonio Jeronymo Dias',  '00000000012', '$hash', '01001000', 'Rua das Flores', '120', 'Centro', 'São Paulo', 'SP', 1)";
 inserir($con, "aluno", $sql);
 
 
